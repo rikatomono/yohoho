@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>開運 友納みくじ</title>
+  <style>
+    :root{
+      --bg: #0f1221;
+      --card: rgba(255,255,255,.10);
+      --text: #f7f7fb;
+      --muted: rgba(255,255,255,.72);
+      --accent: #ffd166;
+      --shadow: 0 18px 50px rgba(0,0,0,.35);
+      --radius: 18px;
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      color:var(--text);
+      background:
+        radial-gradient(1100px 700px at 10% 0%, rgba(123,223,242,.25), transparent 60%),
+        radial-gradient(900px 600px at 90% 20%, rgba(255,209,102,.25), transparent 60%),
+        radial-gradient(800px 600px at 50% 100%, rgba(167,119,255,.20), transparent 65%),
+        var(--bg);
+      min-height:100svh;
+      display:flex;
+      justify-content:center;
+      padding:22px 16px 40px;
+    }
+    .wrap{ width:min(920px, 100%); }
+
+    .topbar{
+      position: sticky;
+      top: 10px;
+      z-index: 10;
+      display:flex;
+      justify-content:center;
+      margin-bottom:14px;
+    }
+    .titlechip{
+      display:inline-flex;
+      gap:10px;
+      align-items:center;
+      padding:10px 14px;
+      border-radius:999px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.18);
+      backdrop-filter: blur(10px);
+      box-shadow: var(--shadow);
+      letter-spacing:.08em;
+      font-weight:700;
+    }
+    .titlechip .dot{
+      width:10px;height:10px;border-radius:50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 6px rgba(255,209,102,.18);
+    }
+
+    .card{
+      background: linear-gradient(180deg, var(--card), rgba(255,255,255,.06));
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card-inner{ padding:18px; }
+
+    .btn{
+      border:none;
+      cursor:pointer;
+      padding:14px 16px;
+      border-radius: 14px;
+      font-weight:800;
+      letter-spacing:.04em;
+      background: linear-gradient(135deg, rgba(255,209,102,.95), rgba(255,209,102,.65));
+      color: #221a07;
+      box-shadow: 0 12px 26px rgba(255,209,102,.18);
+      transition: transform .06s ease, filter .2s ease;
+      width: 100%;
+    }
+    .btn:hover{ filter: brightness(1.03); }
+    .btn:active{ transform: translateY(1px); }
+
+    .btn-sub{
+      background: rgba(255,255,255,.10);
+      color: var(--text);
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow: none;
+    }
+
+    .screen{ display:none; }
+    .screen.active{ display:block; }
+
+    /* ロード画面（共通） */
+    .loading{
+      display:grid;
+      gap:12px;
+      place-items:center;
+      padding: 18px;
+      text-align:center;
+    }
+    .loading img{
+      width: min(520px, 100%);
+      aspect-ratio: 16/9;
+      object-fit: cover;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.18);
+      box-shadow: 0 14px 40px rgba(0,0,0,.35);
+    }
+    .spinner{
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,.18);
+      border-top-color: rgba(255,209,102,.95);
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin{ to{ transform: rotate(360deg);} }
+
+    .rank{
+      font-size: 54px;
+      font-weight: 900;
+      letter-spacing: .10em;
+      margin: 0;
+      padding: 0;
+    }
+    .rankComment{
+      margin-top: 8px;
+      color: var(--muted);
+      line-height:1.8;
+    }
+
+    .field{ display:grid; gap:10px; margin-top: 18px; }
+    label{ font-weight:800; }
+    .inputs{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+    }
+    @media (max-width:520px){ .inputs{ grid-template-columns:1fr; } }
+
+    input{
+      width:100%;
+      padding: 12px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(0,0,0,.18);
+      color: var(--text);
+      outline: none;
+    }
+    input::placeholder{ color: rgba(255,255,255,.45); }
+
+    .note{ font-size: 13px; color: rgba(255,255,255,.72); line-height:1.55; }
+    .error{
+      margin-top:10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 77, 109, .12);
+      border: 1px solid rgba(255, 77, 109, .35);
+      display:none;
+    }
+    .error.show{ display:block; }
+
+    .personal{
+      margin-top: 14px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.14);
+      display:none;
+    }
+    .personal.show{ display:block; }
+
+    #personalText { white-space: pre-line; }
+
+    /* ラッキー画面 */
+    .lucky{
+      margin-top: 12px;
+      padding: 14px;
+      border-radius: 16px;
+      background: rgba(255,209,102,.10);
+      border: 1px solid rgba(255,209,102,.22);
+    }
+    .lucky-grid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+      align-items:center;
+    }
+    @media (max-width:640px){ .lucky-grid{ grid-template-columns:1fr; } }
+    .lucky img{
+      width:100%;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.18);
+      object-fit: cover;
+      aspect-ratio: 4/3;
+    }
+
+    .footer{ margin-top: 14px; display:flex; gap:10px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="titlechip" aria-label="開運 友納みくじ">
+        <span class="dot"></span>
+        <span>開運　友納みくじ</span>
+      </div>
+    </div>
+
+    <!-- 1: スタート -->
+    <section id="screenStart" class="screen active">
+      <div class="card">
+        <div class="card-inner">
+          <h1 style="font-size:26px; font-weight:900; margin:0;">2026の運勢は...</h1>
+          <p style="margin:10px 0 0; color:var(--muted); line-height:1.7;">ボタンを押してね</p>
+          <div style="margin-top:16px;">
+            <button id="btnDraw" class="btn">おみくじを引く</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2: 占い中ロード（ここは 1400ms） -->
+    <section id="screenLoading" class="screen">
+      <div class="card">
+        <div class="loading">
+          <img
+            id="loadingImg"
+            src="load.JPG"
+            alt="占い中のイメージ画像"
+          />
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 style="font-size:20px; font-weight:900; margin:0;">占い中…</h2>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3: 結果 + 名前入力 + 個別結果 -->
+    <section id="screenResult" class="screen">
+      <div class="card">
+        <div class="card-inner">
+          <p id="rankText" class="rank">—</p>
+          <p id="rankComment" class="rankComment">—</p>
+
+          <hr style="border:none; border-top:1px solid rgba(255,255,255,.14); margin:18px 0;">
+
+          <h2 style="font-size:18px; font-weight:900; margin:0;">あなたの名前をいれてください</h2>
+          <p class="note" style="margin-top:6px;">
+            注意：<b>ひらがな</b>で入れてください（例：やまだ / たろう）
+          </p>
+
+          <div class="field">
+            <label for="lastName">苗字（ひらがな） / 名前（ひらがな）</label>
+            <div class="inputs">
+              <input id="lastName" type="text" inputmode="text" placeholder="みょうじ" autocomplete="off" />
+              <input id="firstName" type="text" inputmode="text" placeholder="なまえ" autocomplete="off" />
+            </div>
+            <button id="btnPersonal" class="btn btn-sub">2026年の運勢を占う</button>
+
+            <div id="errorBox" class="error" role="alert"></div>
+
+            <div id="personalBox" class="personal">
+              <h3 id="personalTitle" style="margin:0; font-size:18px; font-weight:900;">—</h3>
+              <p id="personalText" style="margin-top:8px; color:var(--muted); line-height:1.8;">—</p>
+
+              <div style="margin-top:12px;">
+                <button id="btnToLucky" class="btn">ラッキーアイテムを見る</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="footer">
+            <button id="btnBack" class="btn btn-sub" style="flex:1;">最初に戻る</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4: ラッキー用ロード（ここが 4200ms） -->
+    <section id="screenLuckyLoading" class="screen">
+      <div class="card">
+        <div class="loading">
+          <img
+            id="luckyLoadingImg"
+            src="lucky.JPG"
+            alt="ラッキーアイテム準備中のイメージ"
+          />
+          <div class="spinner" aria-hidden="true"></div>
+          <h2 style="font-size:20px; font-weight:900; margin:0;">ラッキーアイテム準備中…</h2>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5: ラッキーアイテムだけ -->
+    <section id="screenLucky" class="screen">
+      <div class="card">
+        <div class="card-inner">
+          <h2 style="font-size:22px; font-weight:900; margin:0;">ラッキーアイテム</h2>
+
+          <div class="lucky" style="margin-top:12px;">
+            <div class="lucky-grid">
+              <div>
+                <h3 id="luckyTitle" style="margin:0; font-size:18px; font-weight:900;">—</h3>
+                <h4 id="luckyName" style="margin-top:10px; margin-bottom:0; font-size:16px; font-weight:900;">—</h4>
+                <p id="luckyDesc" style="margin-top:8px; color:var(--muted); line-height:1.8;">—</p>
+              </div>
+              <div>
+                <img id="luckyImg" src="https://picsum.photos/800/600" alt="ラッキーアイテム画像">
+              </div>
+            </div>
+          </div>
+
+          <div class="footer">
+            <button id="btnLuckyBackToResult" class="btn btn-sub" style="flex:1;">結果に戻る</button>
+            <button id="btnLuckyBackToStart" class="btn btn-sub" style="flex:1;">最初に戻る</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ===== ① まず出す運勢（大吉/吉/中吉）=====
+    const firstDrawPool = [
+      { rank: "大吉", comment: "大吉すぎて滅！" },
+      { rank: "吉",   comment: "吉すぎて滅！" },
+      { rank: "中吉", comment: "中吉すぎて滅！" },
+    ];
+
+    // ===== ② 個別結果（4人分 + 旧姓/新姓対応）=====
+    const natsumiResult = {
+      title: "はなだ なつみ さんのおみくじ",
+      text: `願望：望み叶いすぎる
+恋愛：ツンデレだけど、ホントは大好きなの、知ってるよ。
+待人：既に来れり、慈しみの心で大切に育むべし
+縁談：ウェディングフォト、見たいです。
+金運：開運の年、日経は更に二倍の予感。
+失物：コメダ珈琲室見店のソファにあり
+旅立：西新から室見間に引っ越してくると吉
+健康：万寿無江なり、心身ともに健やかにして憂いなし、飯食うべし
+争事：勝つ事疑いなし、されど賭博要注意
+推事：友がつく苗字のオタクの後輩と遊ぶと吉、推しは二次元にあり`,
+      luckyItemName: "ともちん",
+      luckyItemDesc: "2026年、たくさんともちんと遊んでください、ＬＯＶＥ",
+      luckyImage: "hanada.JPG"
+    };
+
+    const maiResult = {
+      title: "ふじと まい さんのおみくじ",
+      text: `願望：丁寧に生きよ、さすればおおよそ叶う
+恋愛：自分の気持ちを素直に相手に伝えるべし
+待人：います隣に、風呂に入りたがりな人が。
+縁談：鈴と木がつく苗字の人が吉
+金運：節約すべし、投信を解約するな
+失物：高所にあり
+旅立：カブトムシ採取、もしくは海外が吉
+健康：良し、但し肝臓に注意せよ
+争事：元恋人と縁を切るのが吉、さすれば万事良し
+推事：新たな推しを見つけるべし、推しは二次元にあり`,
+      luckyItemName: "風呂",
+      luckyItemDesc: "風呂！！！！！！",
+      luckyImage: "fujito.JPG"
+    };
+
+    const sakiResult = {
+      title: "かたせ さき さんのおみくじ",
+      text: `願望：神神神、万物貴殿の物也
+恋愛：頭に思い浮かぶ人はその実相性良し、但し掌で転がすこと
+待人：既に来れり、慈しみの心で大切に育むべし
+縁談：今年結婚式を挙げると吉吉吉
+金運：大いにあり、望みのままに開運すべし
+失物：室見駅構内にあり
+旅立：海外が吉、異国の人との奇しき縁あり、お土産求む
+健康：病軽んずべからず、規則正しき生活こそ最上の薬なり
+争事：気が済むまで怒って良いが、アフターケアは重要、たまにはメロがると良し
+推事：無欲でいれば、ファンサあり`,
+      luckyItemName: "ともちん",
+      luckyItemDesc: "室見川ファミリー、ＬＯＶＥ",
+      luckyImage: "katase.JPG"
+    };
+
+    const koudaiResult = {
+      title: "すずき こうだい さんのおみくじ",
+      text: `願望：叶うためには努力が必要
+恋愛：良かったね、おめでと。
+待人：良かったね、おめでと。
+縁談：うかうかと過ごせば、千載の好機 指の間より零れ落つ、押せ！もっと押せ！
+金運：絶好調なり、文明の利器を新調せば益々福を呼び込まん
+失物：死ぬ気で探せば出る
+旅立：カブトムシ採取、もしくは海外が吉
+健康：肝臓に注意、酒は万病の元なり、松永社長の茶を飲むと吉
+争事：第三者の助けありて、速やかに解決せん
+推事：何事にも興味の種を蒔け、無趣味でいれば福も留まらず`,
+      luckyItemName: "風呂",
+      luckyItemDesc: "ふくの湯の回数券、7000円に値上げするらしいですよ。",
+      luckyImage: "suzuki.JPG"
+    };
+
+    const personalOmikuji = {
+      "はなだなつみ": natsumiResult,
+      "まつもとなつみ": natsumiResult,
+      "ふじとまい": maiResult,
+      "かたせさき": sakiResult,
+      "つるたさき": sakiResult,
+      "すずきこうだい": koudaiResult
+    };
+
+    // ひらがな判定（濁点/半濁点も許可）
+    const hiraRegex = /^[ぁ-ゖー゛゜\s]+$/;
+
+    function normalizeName(s){
+      return (s || "").trim().replace(/\s+/g, "").normalize("NFKC");
+    }
+
+    // DOM
+    const screenStart        = document.getElementById("screenStart");
+    const screenLoading      = document.getElementById("screenLoading");
+    const screenResult       = document.getElementById("screenResult");
+    const screenLuckyLoading = document.getElementById("screenLuckyLoading");
+    const screenLucky        = document.getElementById("screenLucky");
+
+    const btnDraw     = document.getElementById("btnDraw");
+    const btnPersonal = document.getElementById("btnPersonal");
+    const btnBack     = document.getElementById("btnBack");
+    const btnToLucky  = document.getElementById("btnToLucky");
+
+    const btnLuckyBackToResult = document.getElementById("btnLuckyBackToResult");
+    const btnLuckyBackToStart  = document.getElementById("btnLuckyBackToStart");
+
+    const rankText    = document.getElementById("rankText");
+    const rankComment = document.getElementById("rankComment");
+
+    const lastName  = document.getElementById("lastName");
+    const firstName = document.getElementById("firstName");
+
+    const errorBox    = document.getElementById("errorBox");
+    const personalBox = document.getElementById("personalBox");
+
+    const personalTitle = document.getElementById("personalTitle");
+    const personalText  = document.getElementById("personalText");
+
+    const luckyTitle = document.getElementById("luckyTitle");
+    const luckyName  = document.getElementById("luckyName");
+    const luckyDesc  = document.getElementById("luckyDesc");
+    const luckyImg   = document.getElementById("luckyImg");
+
+    let currentPersonData = null;
+    let luckyTimer = null;
+
+    function showScreen(name){
+      [screenStart, screenLoading, screenResult, screenLuckyLoading, screenLucky]
+        .forEach(s => s.classList.remove("active"));
+
+      if(name === "start") screenStart.classList.add("active");
+      if(name === "loading") screenLoading.classList.add("active");
+      if(name === "result") screenResult.classList.add("active");
+      if(name === "luckyLoading") screenLuckyLoading.classList.add("active");
+      if(name === "lucky") screenLucky.classList.add("active");
+    }
+
+    function pickRandom(arr){
+      return arr[Math.floor(Math.random() * arr.length)];
+    }
+
+    function resetAll(){
+      if(luckyTimer){
+        clearTimeout(luckyTimer);
+        luckyTimer = null;
+      }
+      currentPersonData = null;
+
+      errorBox.classList.remove("show");
+      errorBox.textContent = "";
+
+      personalBox.classList.remove("show");
+      personalTitle.textContent = "—";
+      personalText.textContent = "—";
+
+      // ラッキー画面もリセット
+      luckyTitle.textContent = "—";
+      luckyName.textContent  = "—";
+      luckyDesc.textContent  = "—";
+      luckyImg.src = "https://picsum.photos/800/600";
+    }
+
+    function doFirstDraw(){
+      const r = pickRandom(firstDrawPool);
+      rankText.textContent = r.rank;
+      rankComment.textContent = r.comment;
+    }
+
+    // ① スタート→占いロード（1400ms）→結果
+    btnDraw.addEventListener("click", () => {
+      resetAll();
+      doFirstDraw();
+      showScreen("loading");
+      window.setTimeout(() => showScreen("result"), 4200); // ★ここが 1400
+    });
+
+    // 最初に戻る
+    btnBack.addEventListener("click", () => {
+      resetAll();
+      lastName.value = "";
+      firstName.value = "";
+      showScreen("start");
+    });
+
+    // ② 名前入力→個別結果
+    btnPersonal.addEventListener("click", () => {
+      resetAll();
+
+      const ln = normalizeName(lastName.value);
+      const fn = normalizeName(firstName.value);
+
+      if(!ln || !fn){
+        errorBox.textContent = "苗字と名前の両方を入力してね。";
+        errorBox.classList.add("show");
+        return;
+      }
+      if(!hiraRegex.test(ln) || !hiraRegex.test(fn)){
+        errorBox.textContent = "ひらがなで入力してね。";
+        errorBox.classList.add("show");
+        return;
+      }
+
+      const key = ln + fn;
+      const data = personalOmikuji[key];
+      if(!data){
+        errorBox.textContent = "この名前は登録されていません。";
+        errorBox.classList.add("show");
+        return;
+      }
+
+      currentPersonData = data;
+
+      personalTitle.textContent = data.title;
+      personalText.textContent  = data.text;
+      personalBox.classList.add("show");
+    });
+
+    // ③ 個別結果→（ボタン）→ラッキー用ロード（4200ms）→ラッキー
+    btnToLucky.addEventListener("click", () => {
+      if(!currentPersonData){
+        errorBox.textContent = "先に名前を入れて個別結果を出してね。";
+        errorBox.classList.add("show");
+        return;
+      }
+
+      showScreen("luckyLoading");
+
+      luckyTimer = window.setTimeout(() => {
+        // ラッキー画面へ内容反映
+        luckyTitle.textContent = currentPersonData.title;
+        luckyName.textContent  = currentPersonData.luckyItemName || "（ラッキーアイテム名）";
+        luckyDesc.textContent  = currentPersonData.luckyItemDesc || "（ラッキーアイテム説明）";
+        luckyImg.src           = currentPersonData.luckyImage || "https://picsum.photos/800/600";
+
+        showScreen("lucky");
+        luckyTimer = null;
+      }, 4200); // ★ここが 4200（ラッキーが出るまで）
+    });
+
+    // ラッキー→結果に戻る
+    btnLuckyBackToResult.addEventListener("click", () => {
+      if(luckyTimer){
+        clearTimeout(luckyTimer);
+        luckyTimer = null;
+      }
+      showScreen("result");
+    });
+
+    // ラッキー→最初に戻る
+    btnLuckyBackToStart.addEventListener("click", () => {
+      if(luckyTimer){
+        clearTimeout(luckyTimer);
+        luckyTimer = null;
+      }
+      resetAll();
+      lastName.value = "";
+      firstName.value = "";
+      showScreen("start");
+    });
+
+    // Enterキーでも個別結果
+    [lastName, firstName].forEach(el => {
+      el.addEventListener("keydown", (e) => {
+        if(e.key === "Enter") btnPersonal.click();
+      });
+    });
+  </script>
+</body>
+</html>
